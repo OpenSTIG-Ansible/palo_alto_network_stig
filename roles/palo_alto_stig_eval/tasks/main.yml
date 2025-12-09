@@ -1,0 +1,107 @@
+---
+# Main tasks for Palo Alto STIG automated evaluation
+
+- name: Check if STIG XCCDF file exists
+  stat:
+    path: "{{ stig_xccdf_file }}"
+  register: stig_file_stat
+
+- name: Fail if STIG file does not exist
+  fail:
+    msg: "STIG XCCDF file not found at {{ stig_xccdf_file }}"
+  when: not stig_file_stat.stat.exists
+
+- name: Validate Palo Alto connection parameters
+  fail:
+    msg: "Palo Alto connection parameters required. Set palo_alto_ip, palo_alto_username, and palo_alto_password, or set palo_alto_api_key."
+  when:
+    - palo_alto_ip == ""
+    - palo_alto_api_key == ""
+
+- name: Parse STIG XCCDF file
+  stig_parser:
+    xccdf_file: "{{ stig_xccdf_file }}"
+  register: stig_parsed
+  delegate_to: localhost
+  run_once: true
+
+- name: Set fact for parsed STIG data
+  set_fact:
+    stig_data: "{{ stig_parsed }}"
+
+- name: Initialize evaluation results
+  set_fact:
+    stig_evaluation_results: {}
+
+- name: Build list of all vulnerability IDs from STIG
+  set_fact:
+    stig_vuln_ids: "{{ stig_vuln_ids | default([]) + [item.id] }}"
+  loop: "{{ stig_data.groups }}"
+  loop_control:
+    label: "{{ item.id }}"
+  when: stig_data.groups is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Run automated STIG checks
+  include_tasks: automated_checks.yml
+
+- name: Mark non-checkable vulnerabilities as NotReviewed
+  set_fact:
+    stig_evaluation_results: "{{ stig_evaluation_results | combine({item: {'status': 'NotReviewed', 'comments': 'No automated check available - manual review required', 'checked_automatically': false}}) }}"
+  loop: "{{ stig_vuln_ids }}"
+  when:
+    - stig_evaluation_results.get(item, {}) == {}
+  delegate_to: localhost
+  run_once: true
+
+- name: Prepare CKLB output data
+  set_fact:
+    cklb_data:
+      asset:
+        hostname: "{{ stig_asset_hostname }}"
+        ip: "{{ stig_asset_ip }}"
+        mac: "{{ stig_asset_mac }}"
+        tech_area: "{{ stig_asset_tech_area }}"
+        comments: "{{ stig_asset_comments }}"
+      stig:
+        title: "{{ stig_data.stig_info.title }}"
+        version: "{{ stig_data.stig_info.version }}"
+        release_info: "{{ stig_data.stig_info.release_info }}"
+      evaluator:
+        name: "{{ stig_evaluator_name }}"
+        org: "{{ stig_evaluator_org }}"
+        email: "{{ stig_evaluator_email }}"
+      vulnerabilities: "{{ stig_evaluation_results }}"
+      groups: "{{ stig_data.groups }}"
+  delegate_to: localhost
+  run_once: true
+
+- name: Generate CKLB content as fact
+  set_fact:
+    cklb_content: "{{ lookup('template', 'cklb_template.xml.j2') }}"
+  delegate_to: localhost
+  run_once: true
+
+- name: Calculate evaluation summary
+  set_fact:
+    eval_summary:
+      total: "{{ stig_vuln_ids | length }}"
+      not_reviewed: "{{ stig_evaluation_results | dict2items | selectattr('value.status', 'equalto', 'NotReviewed') | list | length }}"
+      open: "{{ stig_evaluation_results | dict2items | selectattr('value.status', 'equalto', 'Open') | list | length }}"
+      not_a_finding: "{{ stig_evaluation_results | dict2items | selectattr('value.status', 'equalto', 'NotAFinding') | list | length }}"
+      not_applicable: "{{ stig_evaluation_results | dict2items | selectattr('value.status', 'equalto', 'NotApplicable') | list | length }}"
+  delegate_to: localhost
+  run_once: true
+
+- name: Display completion message
+  debug:
+    msg:
+      - "STIG automated evaluation complete!"
+      - ""
+      - "Summary:"
+      - "  Total vulnerabilities: {{ eval_summary.total }}"
+      - "  NotReviewed: {{ eval_summary.not_reviewed }}"
+      - "  Open: {{ eval_summary.open }}"
+      - "  NotAFinding: {{ eval_summary.not_a_finding }}"
+      - "  NotApplicable: {{ eval_summary.not_applicable }}"

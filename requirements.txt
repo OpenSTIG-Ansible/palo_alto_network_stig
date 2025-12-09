@@ -1,0 +1,7 @@
+# Ansible requirements for Palo Alto STIG evaluation
+ansible>=2.9.0
+pan-python>=1.0.0
+
+# Palo Alto Networks Ansible collection
+# Install with: ansible-galaxy collection install paloaltonetworks.panos
+

@@ -1,0 +1,25 @@
+---
+# Default variables for Palo Alto STIG automated evaluation role
+
+# Path to the STIG XCCDF XML file
+stig_xccdf_file: "{{ playbook_dir }}/checklist/U_PAN_NDM_STIG_V3R3_Manual-xccdf.xml"
+
+# Asset information for CKLB output
+stig_asset_hostname: "{{ inventory_hostname }}"
+stig_asset_ip: ""
+stig_asset_mac: ""
+stig_asset_tech_area: "Network Device Management"
+stig_asset_comments: ""
+
+# Evaluator information
+stig_evaluator_name: ""
+stig_evaluator_org: ""
+stig_evaluator_email: ""
+
+# Palo Alto connection parameters (for paloaltonetworks.panos collection)
+palo_alto_ip: ""
+palo_alto_username: "admin"
+palo_alto_password: ""
+palo_alto_api_key: ""  # If provided, will use API key instead of username/password
+palo_alto_validate_certs: false
+palo_alto_port: 443  # HTTPS port for API

@@ -1,0 +1,22 @@
+# Ansible
+*.retry
+.ansible/
+
+# STIG Evaluation Results
+*.cklb
+stig_evaluation_results.yml
+palo_alto_stig_results.cklb
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+

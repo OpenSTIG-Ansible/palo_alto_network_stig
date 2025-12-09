@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CHECKLIST>
+    <ASSET>
+        <ROLE>Network Device</ROLE>
+        <ASSET_TYPE>Computing</ASSET_TYPE>
+        <HOST_NAME>{{ cklb_data.asset.hostname }}</HOST_NAME>
+        <HOST_IP>{{ cklb_data.asset.ip | default('') }}</HOST_IP>
+        <HOST_MAC>{{ cklb_data.asset.mac | default('') }}</HOST_MAC>
+        <HOST_FQDN>{{ cklb_data.asset.hostname }}</HOST_FQDN>
+        <TECH_AREA>{{ cklb_data.asset.tech_area }}</TECH_AREA>
+        <TARGET_KEY>{{ cklb_data.asset.hostname }}</TARGET_KEY>
+        <WEB_OR_DATABASE>false</WEB_OR_DATABASE>
+        <WEB_DB_SITE>false</WEB_DB_SITE>
+        <WEB_DB_INSTANCE>false</WEB_DB_INSTANCE>
+        <COMMENTS>{{ cklb_data.asset.comments | default('') }}</COMMENTS>
+    </ASSET>
+    <STIGS>
+        <iSTIG>
+            <STIG_INFO>
+                <VERSION>{{ cklb_data.stig.version }}</VERSION>
+                <CLASSIFICATION>UNCLASSIFIED</CLASSIFICATION>
+                <CUSTOM_NAME>{{ cklb_data.stig.title }}</CUSTOM_NAME>
+                <STIG_ID>Palo_Alto_Networks_NDM_STIG</STIG_ID>
+                <DESCRIPTION>{{ cklb_data.stig.release_info | default('') }}</DESCRIPTION>
+                <FILENAME>U_PAN_NDM_STIG_V3R3_Manual-xccdf.xml</FILENAME>
+                <RELEASE_INFO>{{ cklb_data.stig.release_info | default('') }}</RELEASE_INFO>
+                <TITLE>{{ cklb_data.stig.title }}</TITLE>
+                <UUID>Palo_Alto_Networks_NDM_STIG</UUID>
+                <NOTICE>This Security Technical Implementation Guide is published as a tool to improve the security of Department of Defense (DOD) information systems.</NOTICE>
+                <SOURCE>DISA</SOURCE>
+            </STIG_INFO>
+{% for group in cklb_data.groups %}
+{% for rule in group.rules %}
+{% set vuln_id = group.id %}
+{% set eval_result = cklb_data.vulnerabilities.get(vuln_id, {}) %}
+            <VULN>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Vuln_Num</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ vuln_id }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Severity</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.severity | upper }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Group_Title</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ group.title | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Rule_ID</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.id }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Rule_Ver</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.version }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Rule_Title</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.title | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Vuln_Discuss</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.description | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>IA_Controls</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA></ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Check_Content</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.check_content | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>Fix_Text</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.fixtext | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+{% if rule.identifiers.get('http://cyber.mil/cci', '') %}
+                <STIG_DATA>
+                    <VULN_ATTRIBUTE>CCI_REF</VULN_ATTRIBUTE>
+                    <ATTRIBUTE_DATA>{{ rule.identifiers['http://cyber.mil/cci'] }}</ATTRIBUTE_DATA>
+                </STIG_DATA>
+{% endif %}
+                <STATUS>{{ eval_result.status | default('NotReviewed') }}</STATUS>
+                <FINDING_DETAILS>{{ eval_result.finding_details | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</FINDING_DETAILS>
+                <COMMENTS>{{ eval_result.comments | default('') | replace('&', '&amp;') | replace('"', '&quot;') | replace("'", '&apos;') | replace('<', '&lt;') | replace('>', '&gt;') }}</COMMENTS>
+                <SEVERITY_OVERRIDE></SEVERITY_OVERRIDE>
+                <SEVERITY_JUSTIFICATION></SEVERITY_JUSTIFICATION>
+            </VULN>
+{% endfor %}
+{% endfor %}
+        </iSTIG>
+    </STIGS>
+</CHECKLIST>
+

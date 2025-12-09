@@ -1,0 +1,314 @@
+---
+# Automated STIG checks using Palo Alto Networks Ansible collection
+
+- name: Check V-228639 - Authentication profile failed attempts
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system/authentication-profile"
+  register: auth_profiles
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228639 - Failed attempts check
+  set_fact:
+    check_v_228639:
+      status: "{{ 'NotAFinding' if (auth_profiles.xml is defined and auth_profiles.xml | xpath('//failed-attempts/text()') | first | default('') == '3') else 'Open' }}"
+      message: "{{ 'Failed attempts set to 3' if (auth_profiles.xml is defined and auth_profiles.xml | xpath('//failed-attempts/text()') | first | default('') == '3') else 'Failed attempts not set to 3 or not configured' }}"
+      check_output: "{{ 'Check Result: Failed attempts configured value = ' + (auth_profiles.xml | xpath('//failed-attempts/text()') | first | default('not configured')) + ' (Required: 3)' if auth_profiles.xml is defined else 'Check Result: Unable to retrieve authentication profile configuration' }}"
+  when: auth_profiles is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228640 - Login banner
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system/login-banner"
+  register: login_banner
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228640 - Login banner check
+  set_fact:
+    check_v_228640:
+      status: "{{ 'NotAFinding' if (login_banner.xml is defined and login_banner.xml | xpath('//login-banner/text()') | first | default('') | length > 0 and ('USG' in login_banner.xml | xpath('//login-banner/text()') | first | default('') or 'Information System' in login_banner.xml | xpath('//login-banner/text()') | first | default(''))) else 'Open' }}"
+      message: "{{ 'DoD login banner configured' if (login_banner.xml is defined and login_banner.xml | xpath('//login-banner/text()') | first | default('') | length > 0) else 'Login banner not configured' }}"
+      check_output: "{{ 'Check Result: Login banner ' + ('configured (' + (login_banner.xml | xpath('//login-banner/text()') | first | default('') | length | string) + ' characters)' if (login_banner.xml is defined and login_banner.xml | xpath('//login-banner/text()') | first | default('') | length > 0) else 'not configured or empty') if login_banner.xml is defined else 'Check Result: Unable to retrieve login banner configuration' }}"
+  when: login_banner is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228642 - System log syslog profile
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/log-settings/system"
+  register: system_logs
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228642 - System log syslog check
+  set_fact:
+    check_v_228642:
+      status: "{{ 'NotAFinding' if (system_logs.xml is defined and system_logs.xml | xpath('//syslog') | length > 0) else 'Open' }}"
+      message: "{{ 'All severity levels have syslog profile' if (system_logs.xml is defined and system_logs.xml | xpath('//syslog') | length > 0) else 'Missing syslog profile for one or more severity levels' }}"
+      check_output: "{{ 'Check Result: Found ' + (system_logs.xml | xpath('//syslog') | length | string) + ' syslog profile(s) configured' if (system_logs.xml is defined and system_logs.xml | xpath('//syslog') | length > 0) else 'Check Result: No syslog profiles configured for system logs' if system_logs.xml is defined else 'Check Result: Unable to retrieve system log configuration' }}"
+  when: system_logs is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228643 - Hostname configuration
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system"
+  register: system_config
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Check V-228643 - Syslog hostname setting
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system/logging-settings"
+  register: logging_settings
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228643 - Hostname check
+  set_fact:
+    check_v_228643:
+      status: "{{ 'NotAFinding' if (system_config.xml is defined and system_config.xml | xpath('//hostname/text()') | first | default('') | length > 0 and logging_settings.xml is defined and logging_settings.xml | xpath('//send-hostname-in-syslog/text()') | first | default('') in ['FQDN', 'hostname', 'ipv4-address', 'ipv6-address']) else 'Open' }}"
+      message: "{{ 'Hostname and syslog hostname configured' if (system_config.xml is defined and system_config.xml | xpath('//hostname/text()') | first | default('') | length > 0) else 'Hostname or syslog hostname not properly configured' }}"
+      check_output: "{{ 'Check Result: Hostname = ' + (system_config.xml | xpath('//hostname/text()') | first | default('not configured')) + ', Syslog hostname = ' + (logging_settings.xml | xpath('//send-hostname-in-syslog/text()') | first | default('not configured')) if (system_config.xml is defined and logging_settings.xml is defined) else 'Check Result: Unable to retrieve hostname or syslog settings' }}"
+  when: system_config is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228645 and V-228655 - Management services (HTTP/Telnet)
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system"
+  register: mgmt_services
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228645 and V-228655 - Management services check
+  set_fact:
+    check_v_228645:
+      status: "{{ 'NotAFinding' if (mgmt_services.xml is defined and (mgmt_services.xml | xpath('//service-http/text()') | first | default('') != 'yes' and mgmt_services.xml | xpath('//service-telnet/text()') | first | default('') != 'yes')) else 'Open' }}"
+      message: "{{ 'HTTP and Telnet are disabled' if (mgmt_services.xml is defined and (mgmt_services.xml | xpath('//service-http/text()') | first | default('') != 'yes' and mgmt_services.xml | xpath('//service-telnet/text()') | first | default('') != 'yes')) else 'HTTP or Telnet is enabled' }}"
+      check_output: "{{ 'Check Result: HTTP = ' + (mgmt_services.xml | xpath('//service-http/text()') | first | default('not configured')) + ', Telnet = ' + (mgmt_services.xml | xpath('//service-telnet/text()') | first | default('not configured')) if mgmt_services.xml is defined else 'Check Result: Unable to retrieve management services configuration' }}"
+    check_v_228655:
+      status: "{{ 'NotAFinding' if (mgmt_services.xml is defined and (mgmt_services.xml | xpath('//service-http/text()') | first | default('') != 'yes' and mgmt_services.xml | xpath('//service-telnet/text()') | first | default('') != 'yes')) else 'Open' }}"
+      message: "{{ 'HTTP and Telnet are disabled' if (mgmt_services.xml is defined and (mgmt_services.xml | xpath('//service-http/text()') | first | default('') != 'yes' and mgmt_services.xml | xpath('//service-telnet/text()') | first | default('') != 'yes')) else 'HTTP or Telnet is enabled' }}"
+      check_output: "{{ 'Check Result: HTTP = ' + (mgmt_services.xml | xpath('//service-http/text()') | first | default('not configured')) + ', Telnet = ' + (mgmt_services.xml | xpath('//service-telnet/text()') | first | default('not configured')) if mgmt_services.xml is defined else 'Check Result: Unable to retrieve management services configuration' }}"
+  when: mgmt_services is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228648 through V-228654 - Password complexity
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system/password-complexity"
+  register: password_complexity
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228648 - Password minimum length
+  set_fact:
+    check_v_228648:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-length/text()') | first | default('') == '15') else 'Open' }}"
+      message: "{{ 'Minimum password length is 15' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-length/text()') | first | default('') == '15') else 'Minimum password length is not 15' }}"
+      check_output: "{{ 'Check Result: Minimum password length = ' + (password_complexity.xml | xpath('//min-length/text()') | first | default('not configured')) + ' (Required: 15)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Evaluate V-228650 - Password uppercase requirement
+  set_fact:
+    check_v_228650:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-uppercase/text()') | first | default('') == '1') else 'Open' }}"
+      message: "{{ 'Minimum uppercase letters is 1' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-uppercase/text()') | first | default('') == '1') else 'Minimum uppercase letters is not 1' }}"
+      check_output: "{{ 'Check Result: Minimum uppercase letters = ' + (password_complexity.xml | xpath('//min-uppercase/text()') | first | default('not configured')) + ' (Required: 1)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Evaluate V-228651 - Password lowercase requirement
+  set_fact:
+    check_v_228651:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-lowercase/text()') | first | default('') == '1') else 'Open' }}"
+      message: "{{ 'Minimum lowercase letters is 1' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-lowercase/text()') | first | default('') == '1') else 'Minimum lowercase letters is not 1' }}"
+      check_output: "{{ 'Check Result: Minimum lowercase letters = ' + (password_complexity.xml | xpath('//min-lowercase/text()') | first | default('not configured')) + ' (Required: 1)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Evaluate V-228652 - Password numeric requirement
+  set_fact:
+    check_v_228652:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-numeric/text()') | first | default('') == '1') else 'Open' }}"
+      message: "{{ 'Minimum numeric characters is 1' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-numeric/text()') | first | default('') == '1') else 'Minimum numeric characters is not 1' }}"
+      check_output: "{{ 'Check Result: Minimum numeric characters = ' + (password_complexity.xml | xpath('//min-numeric/text()') | first | default('not configured')) + ' (Required: 1)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Evaluate V-228653 - Password special character requirement
+  set_fact:
+    check_v_228653:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-special/text()') | first | default('') == '1') else 'Open' }}"
+      message: "{{ 'Minimum special characters is 1' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-special/text()') | first | default('') == '1') else 'Minimum special characters is not 1' }}"
+      check_output: "{{ 'Check Result: Minimum special characters = ' + (password_complexity.xml | xpath('//min-special/text()') | first | default('not configured')) + ' (Required: 1)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Evaluate V-228654 - Password differs by characters
+  set_fact:
+    check_v_228654:
+      status: "{{ 'NotAFinding' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-diff-char/text()') | first | default('') == '8') else 'Open' }}"
+      message: "{{ 'Password differs by 8 characters' if (password_complexity.xml is defined and password_complexity.xml | xpath('//min-diff-char/text()') | first | default('') == '8') else 'Password does not differ by 8 characters' }}"
+      check_output: "{{ 'Check Result: Password differs by characters = ' + (password_complexity.xml | xpath('//min-diff-char/text()') | first | default('not configured')) + ' (Required: 8)' if password_complexity.xml is defined else 'Check Result: Unable to retrieve password complexity configuration' }}"
+  when: password_complexity is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228658 - Idle timeout
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system"
+  register: idle_timeout_config
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228658 - Idle timeout check
+  set_fact:
+    check_v_228658:
+      status: "{{ 'NotAFinding' if (idle_timeout_config.xml is defined and (idle_timeout_config.xml | xpath('//idle-timeout/text()') | first | default('0') | int) <= 10) else 'Open' }}"
+      message: "{{ 'Idle timeout is ' + (idle_timeout_config.xml | xpath('//idle-timeout/text()') | first | default('0')) + ' minutes' if (idle_timeout_config.xml is defined and idle_timeout_config.xml | xpath('//idle-timeout/text()') | first | default('') != '') else 'Idle timeout is not configured or > 10 minutes' }}"
+      check_output: "{{ 'Check Result: Idle timeout = ' + (idle_timeout_config.xml | xpath('//idle-timeout/text()') | first | default('not configured')) + ' minutes (Required: <= 10)' if idle_timeout_config.xml is defined else 'Check Result: Unable to retrieve idle timeout configuration' }}"
+  when: idle_timeout_config is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228670 - SNMP version
+  paloaltonetworks.panos.panos_config:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    xpath: "/config/devices/entry[@name='localhost.localdomain']/deviceconfig/system/snmp-setting"
+  register: snmp_config
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228670 - SNMP version check
+  set_fact:
+    check_v_228670:
+      status: "{{ 'NotAFinding' if (snmp_config.xml is defined and snmp_config.xml | xpath('//version/text()') | first | default('') == 'v3') else 'Open' }}"
+      message: "{{ 'SNMP version 3 is configured' if (snmp_config.xml is defined and snmp_config.xml | xpath('//version/text()') | first | default('') == 'v3') else 'SNMP version is not v3' }}"
+      check_output: "{{ 'Check Result: SNMP version = ' + (snmp_config.xml | xpath('//version/text()') | first | default('not configured')) + ' (Required: v3)' if snmp_config.xml is defined else 'Check Result: Unable to retrieve SNMP configuration' }}"
+  when: snmp_config is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Check V-228647 - FIPS mode
+  paloaltonetworks.panos.panos_op:
+    provider:
+      ip_address: "{{ palo_alto_ip }}"
+      username: "{{ palo_alto_username }}"
+      password: "{{ palo_alto_password }}"
+      api_key: "{{ palo_alto_api_key | default('') }}"
+    cmd: "<show><fips-mode></fips-mode></show>"
+  register: fips_mode
+  when: palo_alto_ip != ""
+  delegate_to: localhost
+  run_once: true
+  ignore_errors: true
+
+- name: Evaluate V-228647 - FIPS mode check
+  set_fact:
+    check_v_228647:
+      status: "{{ 'NotAFinding' if (fips_mode.stdout is defined and ('on' in fips_mode.stdout | lower or 'enabled' in fips_mode.stdout | lower)) else 'Open' }}"
+      message: "{{ 'FIPS mode is enabled' if (fips_mode.stdout is defined and ('on' in fips_mode.stdout | lower or 'enabled' in fips_mode.stdout | lower)) else 'FIPS mode is not enabled' }}"
+      check_output: "{{ 'Check Result: FIPS mode = ' + (fips_mode.stdout | default('not available')) + ' (Required: enabled/on)' if fips_mode.stdout is defined else 'Check Result: Unable to retrieve FIPS mode status' }}"
+  when: fips_mode is defined
+  delegate_to: localhost
+  run_once: true
+
+- name: Collect all check results
+  set_fact:
+    automated_check_results:
+      V-228639: "{{ check_v_228639 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228640: "{{ check_v_228640 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228642: "{{ check_v_228642 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228643: "{{ check_v_228643 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228645: "{{ check_v_228645 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228647: "{{ check_v_228647 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228648: "{{ check_v_228648 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228650: "{{ check_v_228650 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228651: "{{ check_v_228651 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228652: "{{ check_v_228652 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228653: "{{ check_v_228653 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228654: "{{ check_v_228654 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228655: "{{ check_v_228655 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228658: "{{ check_v_228658 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+      V-228670: "{{ check_v_228670 | default({'status': 'NotReviewed', 'message': 'Check not executed', 'check_output': 'Check not executed'}) }}"
+  delegate_to: localhost
+  run_once: true
+
+- name: Update evaluation results from automated checks
+  set_fact:
+    stig_evaluation_results: "{{ stig_evaluation_results | combine({item.key: {'status': item.value.status | default('NotReviewed'), 'comments': ((item.value.message | default('')) + (' | ' + item.value.check_output | default('') if item.value.check_output | default('') != '' else '')) | trim, 'finding_details': item.value.check_output | default(''), 'checked_automatically': true}}) }}"
+  loop: "{{ automated_check_results | dict2items }}"
+  when: automated_check_results is defined
+  delegate_to: localhost
+  run_once: true

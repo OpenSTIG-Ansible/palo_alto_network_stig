@@ -1,0 +1,55 @@
+---
+# Playbook to run automated STIG checks on Palo Alto Networks firewall and generate CKLB output
+
+- name: Evaluate Palo Alto Networks NDM STIG
+  hosts: localhost
+  gather_facts: false
+  vars:
+    # STIG file path
+    stig_xccdf_file: "{{ playbook_dir }}/checklist/U_PAN_NDM_STIG_V3R3_Manual-xccdf.xml"
+    
+    # Palo Alto connection parameters - REQUIRED
+    # Uses paloaltonetworks.panos Ansible collection
+    palo_alto_ip: ""  # IP address or hostname of Palo Alto device
+    palo_alto_username: "admin"  # Username for API authentication
+    palo_alto_password: ""  # Password for API authentication
+    palo_alto_api_key: ""  # Optional: API key (if provided, username/password not needed)
+    palo_alto_validate_certs: false  # Set to true to validate SSL certificates
+    palo_alto_port: 443  # HTTPS port for API (default: 443)
+    
+    # Asset information - customize these for your environment
+    stig_asset_hostname: "{{ palo_alto_ip | default('palo-alto-firewall') }}"
+    stig_asset_ip: "{{ palo_alto_ip }}"
+    stig_asset_mac: ""
+    stig_asset_tech_area: "Network Device Management"
+    stig_asset_comments: "Palo Alto Networks Firewall STIG Evaluation"
+    
+    # Evaluator information - customize these
+    stig_evaluator_name: ""
+    stig_evaluator_org: ""
+    stig_evaluator_email: ""
+
+  tasks:
+    - name: Include STIG evaluation role
+      include_role:
+        name: palo_alto_stig_eval
+
+    - name: Generate CKLB output filename
+      set_fact:
+        cklb_filename: "{{ (stig_asset_hostname | regex_replace('[^a-zA-Z0-9_-]', '-') | lower) + '_PAN-NDM-STIG-V3R3.cklb' }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write CKLB content to file
+      copy:
+        content: "{{ cklb_content }}"
+        dest: "{{ playbook_dir }}/{{ cklb_filename }}"
+        mode: '0644'
+      delegate_to: localhost
+      run_once: true
+      when: cklb_content is defined
+
+    - name: Display output file location
+      debug:
+        msg: "STIG automated evaluation complete. CKLB file saved to: {{ playbook_dir }}/{{ cklb_filename }}"
+      when: cklb_content is defined
