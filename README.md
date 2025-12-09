@@ -1,0 +1,1 @@
+# palo_alto_network_stig
